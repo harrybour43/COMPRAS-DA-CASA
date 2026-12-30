@@ -15,6 +15,7 @@ import {
   normalizarCategoria,
   nomeExibicaoUsuario,
   garantirPerfilUsuario,
+  marcarTutorialConcluido,
   observarPerfilUsuario,
   observarFamilia,
   criarFamilia,
@@ -30,7 +31,8 @@ import {
   limparComprados,
   observarMercados,
   salvarMercado,
-  excluirMercado
+  excluirMercado,
+  enviarFeedback
 } from "./db.js";
 import {
   obterLocalAtivo,
@@ -51,14 +53,58 @@ import {
   renderizarListaItens,
   renderizarAutocomplete,
   fecharAutocomplete,
+  abrirLightbox,
+  fecharLightbox,
   abrirModal,
   fecharModal,
   atualizarPreviaFoto,
   atualizarBadgeDetalhes,
   preencherModalItem,
   renderizarMercadosSalvos,
-  renderizarModalFamilia
+  renderizarModalFamilia,
+  renderizarPassoTutorial,
+  fecharOverlayTutorial
 } from "./ui.js";
+
+// ============================================================================
+// DEFINIÇÃO DOS PASSOS DO MINI TUTORIAL GUIADO
+// ============================================================================
+const PASSOS_TUTORIAL = {
+  family: [
+    {
+      selector: "#form-join-family",
+      title: "Já tem o código da família?",
+      desc: "Se alguém da casa já criou a lista, digite aqui o código de 6 letras. Você só precisa fazer isso no primeiro acesso."
+    },
+    {
+      selector: "#form-create-family",
+      title: "Ou crie a lista da sua casa",
+      desc: "Se você for a primeira pessoa, escolha um nome (ex.: Compras da Casa) para criar a lista e gerar o código de convite."
+    }
+  ],
+  main: [
+    {
+      selector: "#btn-open-family",
+      title: "Perfil, casa e convites",
+      desc: "Toque aqui para ver quem está na lista, copiar o código de convite, reportar erros/sugestões ou rever este tutorial."
+    },
+    {
+      selector: "#btn-open-location",
+      title: "Local da compra (GPS)",
+      desc: "Escolha o mercado ou ative o GPS. Quando você marcar um item como comprado, data, hora e local ficam gravados automaticamente."
+    },
+    {
+      selector: "#btn-add-item",
+      title: "Adicionar produtos e fotos",
+      desc: "Toque aqui para cadastrar um item. Você pode tirar foto com a câmera do celular e usar o autocomplete com miniatura."
+    },
+    {
+      selector: "#tabs-status",
+      title: "Marcar, editar e ampliar foto",
+      desc: "Use Faltam e Comprados para acompanhar a compra. Toque no círculo do item para dar baixa, no cartão para editar e na foto para ampliar."
+    }
+  ]
+};
 
 // ============================================================================
 // ESTADO GLOBAL
@@ -72,7 +118,7 @@ const estado = {
   catalogo: [],
   mercados: [],
   localAtivo: obterLocalAtivo(),
-  abaAtiva: "pending", // "pending" | "purchased"
+  abaAtiva: "pending",
   busca: "",
   categoriaFiltro: "ALL",
   modoAuth: "login",
@@ -81,7 +127,13 @@ const estado = {
   syncMeta: { fromCache: false, hasPendingWrites: false },
   gpsFalhouNaSessao: false,
   promessaGpsEmAndamento: null,
-  deferredInstallPrompt: null
+  deferredInstallPrompt: null,
+  tutorial: {
+    ativo: false,
+    fase: null,
+    indice: 0,
+    passos: []
+  }
 };
 
 let unsubPerfil = null;
@@ -91,16 +143,33 @@ let unsubCatalogo = null;
 let unsubMercados = null;
 
 // ============================================================================
-// 1. PWA E CONECTIVIDADE
+// 1. PWA, ATUALIZAÇÃO AUTOMÁTICA E CONECTIVIDADE
 // ============================================================================
 function registrarServiceWorker() {
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch((err) => {
-        console.warn("Service Worker não registrado:", err);
+  if (!("serviceWorker" in navigator)) return;
+
+  const tinhaControllerInicial = Boolean(navigator.serviceWorker.controller);
+  let jaRecarregou = false;
+
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (tinhaControllerInicial && !jaRecarregou) {
+      jaRecarregou = true;
+      window.location.reload();
+    }
+  });
+
+  window.addEventListener("load", async () => {
+    try {
+      const reg = await navigator.serviceWorker.register("./sw.js");
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && navigator.onLine) {
+          reg.update().catch(() => {});
+        }
       });
-    });
-  }
+    } catch (err) {
+      console.warn("Service Worker não registrado:", err);
+    }
+  });
 }
 
 function configurarInstalacaoPwa() {
@@ -150,7 +219,101 @@ function configurarEventosRede() {
 }
 
 // ============================================================================
-// 2. LISTENERS EM TEMPO REAL
+// 2. MINI TUTORIAL GUIADO (PRIMEIRO LOGIN + REVER TUTORIAL)
+// ============================================================================
+function chaveLocalTutorial(uid, fase) {
+  return `compras_casa_tour_${uid}_${fase}`;
+}
+
+function tutorialJaVistoLocal(uid, fase) {
+  try {
+    return localStorage.getItem(chaveLocalTutorial(uid, fase)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function salvarTutorialLocal(uid, fase) {
+  try {
+    localStorage.setItem(chaveLocalTutorial(uid, fase), "1");
+  } catch {
+    // Ignora erro de localStorage
+  }
+}
+
+function iniciarTutorial(fase, forcar = false) {
+  const passos = PASSOS_TUTORIAL[fase];
+  if (!passos || !passos.length || !estado.user) return;
+
+  if (!forcar) {
+    const campoPerfil = fase === "family" ? "tutorialFamilyDone" : "tutorialMainDone";
+    if (estado.profile?.[campoPerfil] || tutorialJaVistoLocal(estado.user.uid, fase)) {
+      return;
+    }
+  }
+
+  estado.tutorial = {
+    ativo: true,
+    fase,
+    indice: 0,
+    passos
+  };
+
+  renderizarPassoTutorial(passos[0], 0, passos.length);
+}
+
+async function encerrarTutorial(salvarComoVisto = true) {
+  const faseAtual = estado.tutorial.fase;
+  estado.tutorial.ativo = false;
+  estado.tutorial.fase = null;
+  fecharOverlayTutorial();
+
+  if (salvarComoVisto && estado.user && faseAtual) {
+    salvarTutorialLocal(estado.user.uid, faseAtual);
+    if (estado.profile) {
+      const campo = faseAtual === "family" ? "tutorialFamilyDone" : "tutorialMainDone";
+      estado.profile[campo] = true;
+    }
+    await marcarTutorialConcluido(estado.user.uid, faseAtual);
+  }
+}
+
+function configurarEventosTutorial() {
+  document.getElementById("btn-tour-skip")?.addEventListener("click", () => {
+    encerrarTutorial(true);
+  });
+
+  document.getElementById("btn-tour-prev")?.addEventListener("click", () => {
+    if (!estado.tutorial.ativo || estado.tutorial.indice <= 0) return;
+    estado.tutorial.indice -= 1;
+    const { passos, indice } = estado.tutorial;
+    renderizarPassoTutorial(passos[indice], indice, passos.length);
+  });
+
+  document.getElementById("btn-tour-next")?.addEventListener("click", () => {
+    if (!estado.tutorial.ativo) return;
+    const { passos, indice } = estado.tutorial;
+    if (indice < passos.length - 1) {
+      estado.tutorial.indice += 1;
+      renderizarPassoTutorial(
+        passos[estado.tutorial.indice],
+        estado.tutorial.indice,
+        passos.length
+      );
+    } else {
+      encerrarTutorial(true);
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    if (!estado.tutorial.ativo) return;
+    const { passos, indice } = estado.tutorial;
+    renderizarPassoTutorial(passos[indice], indice, passos.length);
+  });
+}
+
+// ============================================================================
+// 3. LISTENERS EM TEMPO REAL
 // ============================================================================
 function limparListenersFamilia() {
   if (unsubFamilia) { unsubFamilia(); unsubFamilia = null; }
@@ -176,7 +339,6 @@ function aplicarFiltrosERenderizar() {
       : item.status !== "purchased"
   );
 
-  // Se o filtro de categoria atual não existir mais nesta aba, volta para "Todos"
   if (
     estado.categoriaFiltro !== "ALL" &&
     !itensDaAba.some((i) => normalizarCategoria(i.type) === estado.categoriaFiltro)
@@ -219,6 +381,12 @@ function iniciarSessaoFamilia(familyId) {
 
   mostrarTela("main");
   renderizarLocalAtivo(estado.localAtivo);
+
+  setTimeout(() => {
+    if (estado.familyId === familyId) {
+      iniciarTutorial("main", false);
+    }
+  }, 450);
 
   unsubFamilia = observarFamilia(
     familyId,
@@ -275,7 +443,7 @@ function iniciarSessaoFamilia(familyId) {
 }
 
 // ============================================================================
-// 3. AUTOCOMPLETE COM THUMBNAIL (CATÁLOGO + ITENS DA LISTA)
+// 4. AUTOCOMPLETE COM THUMBNAIL
 // ============================================================================
 function obterBaseAutocomplete() {
   const mapa = new Map();
@@ -284,7 +452,6 @@ function obterBaseAutocomplete() {
     mapa.set(prod.id, prod);
   }
 
-  // Garante também itens antigos cadastrados antes da existência do catálogo
   for (const item of estado.itens) {
     const chave = normalizarTextoBusca(`${item.name || ""}|${item.brand || ""}`);
     const jaExiste = Array.from(mapa.values()).some(
@@ -316,7 +483,6 @@ function buscarSugestoesAutocomplete(textoDigitado) {
   const termo = normalizarTextoBusca(textoDigitado);
 
   if (!termo) {
-    // Sem texto ainda: mostra os 5 produtos usados mais recentemente
     return base
       .slice()
       .sort((a, b) => (b.updatedAtClient || "").localeCompare(a.updatedAtClient || ""))
@@ -328,7 +494,6 @@ function buscarSugestoesAutocomplete(textoDigitado) {
     return alvo.includes(termo);
   });
 
-  // Prioriza nomes que começam com o que o usuário digitou
   filtrados.sort((a, b) => {
     const aStarts = normalizarTextoBusca(a.name).startsWith(termo) ? 0 : 1;
     const bStarts = normalizarTextoBusca(b.name).startsWith(termo) ? 0 : 1;
@@ -360,7 +525,7 @@ function aplicarSugestaoAutocomplete(produto) {
   if (produto.photo) {
     estado.fotoRascunho = produto.photo;
     estado.fotoRemovidaNoEditor = false;
-    atualizarPreviaFoto(produto.photo, "Foto carregada do histórico da casa.");
+    atualizarPreviaFoto(produto.photo, "Foto carregada do histórico. Toque nela para ampliar.");
   }
 
   atualizarBadgeDetalhes();
@@ -368,7 +533,7 @@ function aplicarSugestaoAutocomplete(produto) {
 }
 
 // ============================================================================
-// 4. GEOLOCALIZAÇÃO AUTOMÁTICA E MANUAL
+// 5. GEOLOCALIZAÇÃO AUTOMÁTICA E MANUAL
 // ============================================================================
 async function obterOuDetectarLocal(silencioso = false) {
   if (estado.localAtivo) return estado.localAtivo;
@@ -422,7 +587,7 @@ async function forcarDeteccaoGps() {
 }
 
 // ============================================================================
-// 5. EVENTOS DE AUTENTICAÇÃO E FAMÍLIA
+// 6. EVENTOS DE AUTENTICAÇÃO, FAMÍLIA E FEEDBACK
 // ============================================================================
 function configurarEventosAuth() {
   const tabLogin = document.getElementById("auth-tab-login");
@@ -464,7 +629,10 @@ function configurarEventosAuth() {
     const senha = document.getElementById("auth-password").value;
 
     if (!email.trim() || senha.length < 6) {
-      definirErroInline("auth-error", "Preencha um e-mail válido e senha com pelo menos 6 caracteres.");
+      definirErroInline(
+        "auth-error",
+        "Preencha um e-mail válido e senha com pelo menos 6 caracteres."
+      );
       return;
     }
 
@@ -487,7 +655,10 @@ function configurarEventosAuth() {
     definirErroInline("auth-error", "");
     const email = document.getElementById("auth-email").value.trim();
     if (!email) {
-      definirErroInline("auth-error", "Digite seu e-mail acima para receber o link de redefinição.");
+      definirErroInline(
+        "auth-error",
+        "Digite seu e-mail acima para receber o link de redefinição."
+      );
       return;
     }
     try {
@@ -499,7 +670,7 @@ function configurarEventosAuth() {
   });
 }
 
-function configurarEventosFamilia() {
+function configurarEventosFamiliaEFeedback() {
   document.getElementById("form-join-family")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     definirErroInline("family-error", "");
@@ -537,6 +708,7 @@ function configurarEventosFamilia() {
   });
 
   document.getElementById("btn-family-logout")?.addEventListener("click", async () => {
+    encerrarTutorial(false);
     await sairDaConta();
   });
 
@@ -562,7 +734,9 @@ function configurarEventosFamilia() {
 
   document.getElementById("btn-regen-code")?.addEventListener("click", async () => {
     if (!estado.familyId || !estado.family) return;
-    const ok = confirm("Gerar um novo código? O código antigo deixará de funcionar para novos convites.");
+    const ok = confirm(
+      "Gerar um novo código? O código antigo deixará de funcionar para novos convites."
+    );
     if (!ok) return;
 
     try {
@@ -578,8 +752,48 @@ function configurarEventosFamilia() {
     }
   });
 
+  document.getElementById("btn-replay-tour")?.addEventListener("click", () => {
+    fecharModal("modal-family");
+    setTimeout(() => iniciarTutorial("main", true), 150);
+  });
+
+  document.getElementById("btn-open-feedback")?.addEventListener("click", () => {
+    fecharModal("modal-family");
+    document.getElementById("feedback-type").value = "melhoria";
+    document.getElementById("feedback-message").value = "";
+    abrirModal("modal-feedback");
+    setTimeout(() => document.getElementById("feedback-message")?.focus(), 80);
+  });
+
+  document.getElementById("btn-close-feedback-modal")?.addEventListener("click", () => {
+    fecharModal("modal-feedback");
+  });
+
+  document.getElementById("form-feedback")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!estado.user) return;
+
+    const btn = document.getElementById("btn-send-feedback");
+    const tipo = document.getElementById("feedback-type").value;
+    const mensagem = document.getElementById("feedback-message").value;
+
+    btn.disabled = true;
+    try {
+      await enviarFeedback(estado.user, estado.family, { tipo, mensagem });
+      fecharModal("modal-feedback");
+      document.getElementById("feedback-message").value = "";
+      mostrarToast("Mensagem enviada! Obrigado por ajudar a melhorar o app.", "success", 4000);
+    } catch (err) {
+      mostrarToast(err.message || "Não foi possível enviar sua mensagem.", "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   document.getElementById("btn-leave-family")?.addEventListener("click", async () => {
-    const ok = confirm("Deseja sair desta lista da casa? Você poderá entrar novamente com o código.");
+    const ok = confirm(
+      "Deseja sair desta lista da casa? Você poderá entrar novamente com o código."
+    );
     if (!ok) return;
     try {
       fecharModal("modal-family");
@@ -592,12 +806,13 @@ function configurarEventosFamilia() {
 
   document.getElementById("btn-logout")?.addEventListener("click", async () => {
     fecharModal("modal-family");
+    encerrarTutorial(false);
     await sairDaConta();
   });
 }
 
 // ============================================================================
-// 6. EVENTOS DA LISTA, MODAL DE ITEM, FOTO E AUTOCOMPLETE
+// 7. EVENTOS DA LISTA, MODAL DE ITEM, FOTO, ZOOM E AUTOCOMPLETE
 // ============================================================================
 function abrirEditorItem(item = null) {
   estado.fotoRascunho = item?.photo || null;
@@ -614,10 +829,10 @@ async function processarArquivoFoto(inputEl) {
   if (statusEl) statusEl.textContent = "Otimizando foto...";
 
   try {
-    const { dataUrl, kb } = await gerarThumbnailDaFoto(arquivo, 200);
+    const { dataUrl, kb } = await gerarThumbnailDaFoto(arquivo, 640);
     estado.fotoRascunho = dataUrl;
     estado.fotoRemovidaNoEditor = false;
-    atualizarPreviaFoto(dataUrl, `Thumbnail pronto (${kb} KB).`);
+    atualizarPreviaFoto(dataUrl, `Foto pronta (${kb} KB). Toque nela para ampliar.`);
   } catch (err) {
     mostrarToast(err.message || "Não foi possível usar esta foto.", "error");
     atualizarPreviaFoto(estado.fotoRascunho);
@@ -682,7 +897,6 @@ function configurarEventosLista() {
   const acList = document.getElementById("autocomplete-list");
 
   const atualizarSugestoes = () => {
-    // Mostra autocomplete principalmente ao incluir item novo (ou quando usuário digita)
     const sugestoes = buscarSugestoesAutocomplete(inputName.value);
     renderizarAutocomplete(sugestoes);
   };
@@ -714,7 +928,7 @@ function configurarEventosLista() {
     }
   });
 
-  // Foto pela câmera ou galeria
+  // Foto pela câmera, galeria e zoom na prévia do editor
   const inputCamera = document.getElementById("input-photo-camera");
   const inputGallery = document.getElementById("input-photo-gallery");
 
@@ -724,6 +938,12 @@ function configurarEventosLista() {
 
   document.getElementById("btn-pick-gallery")?.addEventListener("click", () => {
     inputGallery?.click();
+  });
+
+  document.getElementById("item-photo-preview")?.addEventListener("click", () => {
+    if (!estado.fotoRascunho) return;
+    const nome = document.getElementById("item-name")?.value.trim() || "Foto do produto";
+    abrirLightbox(estado.fotoRascunho, nome);
   });
 
   inputCamera?.addEventListener("change", () => processarArquivoFoto(inputCamera));
@@ -792,9 +1012,19 @@ function configurarEventosLista() {
     }
   });
 
-  // Cliques na lista: círculo marca comprado; cartão abre edição
+  // Cliques na lista: círculo dá baixa, thumbnail abre zoom, cartão abre edição
   document.getElementById("items-list")?.addEventListener("click", async (e) => {
     if (!estado.familyId) return;
+
+    const zoomBtn = e.target.closest("button[data-action='zoom']");
+    if (zoomBtn) {
+      const item = estado.itens.find((i) => i.id === zoomBtn.dataset.id);
+      if (item?.photo) {
+        const legenda = item.brand ? `${item.name} — ${item.brand}` : item.name;
+        abrirLightbox(item.photo, legenda);
+      }
+      return;
+    }
 
     const toggleBtn = e.target.closest("button[data-action='toggle']");
     if (toggleBtn) {
@@ -846,7 +1076,9 @@ function configurarEventosLista() {
     const comprados = estado.itens.filter((i) => i.status === "purchased");
     if (!comprados.length) return;
 
-    const ok = confirm(`Limpar ${comprados.length} item(ns) comprados da lista? Eles continuarão salvos no autocomplete.`);
+    const ok = confirm(
+      `Limpar ${comprados.length} item(ns) comprados da lista? Eles continuarão salvos no autocomplete.`
+    );
     if (!ok) return;
 
     try {
@@ -950,8 +1182,14 @@ function configurarEventosLista() {
     mostrarToast("Local ativo limpo.");
   });
 
+  // Lightbox (fechar no X ou tocando fora da imagem)
+  document.getElementById("btn-close-lightbox")?.addEventListener("click", fecharLightbox);
+  document.getElementById("modal-lightbox")?.addEventListener("click", (e) => {
+    if (e.target.id === "modal-lightbox") fecharLightbox();
+  });
+
   // Fechar modais clicando fora ou com Escape
-  for (const modalId of ["modal-item", "modal-location", "modal-family"]) {
+  for (const modalId of ["modal-item", "modal-location", "modal-family", "modal-feedback"]) {
     document.getElementById(modalId)?.addEventListener("click", (e) => {
       if (e.target.id === modalId) fecharModal(modalId);
     });
@@ -959,24 +1197,28 @@ function configurarEventosLista() {
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      fecharLightbox();
       fecharAutocomplete();
+      if (estado.tutorial.ativo) encerrarTutorial(true);
       fecharModal("modal-item");
       fecharModal("modal-location");
       fecharModal("modal-family");
+      fecharModal("modal-feedback");
     }
   });
 }
 
 // ============================================================================
-// 7. INICIALIZAÇÃO PRINCIPAL
+// 8. INICIALIZAÇÃO PRINCIPAL
 // ============================================================================
 async function iniciarApp() {
   popularSelectsPadrao();
   registrarServiceWorker();
   configurarInstalacaoPwa();
   configurarEventosRede();
+  configurarEventosTutorial();
   configurarEventosAuth();
-  configurarEventosFamilia();
+  configurarEventosFamiliaEFeedback();
   configurarEventosLista();
 
   if (!isFirebaseConfigured()) {
@@ -993,6 +1235,7 @@ async function iniciarApp() {
 
   observarUsuario(async (user) => {
     limparTodosListeners();
+    encerrarTutorial(false);
     estado.user = user;
 
     if (!user) {
@@ -1023,6 +1266,9 @@ async function iniciarApp() {
             greeting.textContent = `Olá, ${nomeExibicaoUsuario(user)}! Entre com o código ou crie a lista da casa.`;
           }
           mostrarTela("family");
+          setTimeout(() => {
+            if (!estado.familyId) iniciarTutorial("family", false);
+          }, 450);
         }
       },
       (err) => {

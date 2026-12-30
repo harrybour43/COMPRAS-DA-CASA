@@ -17,6 +17,8 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { db } from "./firebase-config.js";
 
+export const APP_VERSION = "1.3.0";
+
 export const CATEGORIAS_PADRAO = [
   "Mercearia",
   "Hortifruti",
@@ -95,7 +97,7 @@ function gerarCodigoConvite(tamanho = 6) {
 }
 
 // ============================================================================
-// 1. PERFIL DO USUÁRIO E VÍNCULO FAMILIAR
+// 1. PERFIL DO USUÁRIO, TUTORIAL E VÍNCULO FAMILIAR
 // ============================================================================
 
 export async function garantirPerfilUsuario(user) {
@@ -112,13 +114,38 @@ export async function garantirPerfilUsuario(user) {
     await setDoc(userRef, {
       ...dadosBasicos,
       familyId: null,
+      tutorialFamilyDone: false,
+      tutorialMainDone: false,
       createdAt: serverTimestamp()
     });
-    return { uid: user.uid, ...dadosBasicos, familyId: null };
+    return {
+      uid: user.uid,
+      ...dadosBasicos,
+      familyId: null,
+      tutorialFamilyDone: false,
+      tutorialMainDone: false
+    };
   }
 
   await updateDoc(userRef, dadosBasicos);
   return { uid: user.uid, ...snap.data(), ...dadosBasicos };
+}
+
+export async function marcarTutorialConcluido(uid, fase) {
+  if (!uid) return;
+  const campo = fase === "family" ? "tutorialFamilyDone" : "tutorialMainDone";
+  try {
+    await setDoc(
+      doc(db, "users", uid),
+      {
+        [campo]: true,
+        updatedAt: serverTimestamp()
+      },
+      { merge: true }
+    );
+  } catch (error) {
+    console.warn("Não foi possível salvar estado do tutorial:", error);
+  }
 }
 
 export function observarPerfilUsuario(uid, onData, onError) {
@@ -327,7 +354,6 @@ async function salvarNoCatalogo(familyId, dadosNormalizados, removerFoto = false
       updatedAt: serverTimestamp()
     };
 
-    // Só sobrescreve a foto do catálogo se uma nova foto foi enviada ou explicitamente removida
     if (dadosNormalizados.photo) {
       payload.photo = dadosNormalizados.photo;
     } else if (removerFoto) {
@@ -536,4 +562,34 @@ export async function salvarMercado(familyId, user, dados) {
 
 export async function excluirMercado(familyId, storeId) {
   await deleteDoc(doc(db, "families", familyId, "stores", storeId));
+}
+
+// ============================================================================
+// 5. REPORT DE ERROS E SUGESTÕES DE MELHORIA
+// ============================================================================
+
+export async function enviarFeedback(user, familia, { tipo, mensagem }) {
+  const texto = (mensagem || "").trim();
+  if (texto.length < 5) {
+    throw new Error("Escreva pelo menos alguns detalhes para enviar.");
+  }
+
+  const feedbackRef = collection(db, "feedback");
+  const docRef = await addDoc(feedbackRef, {
+    type: tipo === "erro" ? "erro" : "melhoria",
+    message: texto,
+    userId: user.uid,
+    userName: nomeExibicaoUsuario(user),
+    userEmail: user.email || "",
+    familyId: familia?.id || null,
+    familyName: familia?.name || "",
+    appVersion: APP_VERSION,
+    userAgent: navigator.userAgent || "",
+    viewport: `${window.innerWidth}x${window.innerHeight}`,
+    online: navigator.onLine,
+    createdAtClient: new Date().toISOString(),
+    createdAt: serverTimestamp()
+  });
+
+  return docRef.id;
 }

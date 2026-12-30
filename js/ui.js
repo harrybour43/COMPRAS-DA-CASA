@@ -1,5 +1,6 @@
-// COMPRAS DA CASA - Interface, renderização e thumbnail de fotos (js/ui.js)
+// COMPRAS DA CASA - Interface, foto otimizada (640px), lightbox e tutorial (js/ui.js)
 import {
+  APP_VERSION,
   CATEGORIAS_PADRAO,
   UNIDADES_QUANTIDADE,
   UNIDADES_VOLUME,
@@ -28,7 +29,7 @@ const ICONE_CAMERA_SVG = `
 `;
 
 export function escaparHtml(texto) {
-  return String(texto ?? "")
+  return String(texto)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -76,9 +77,9 @@ function calcularPrecoPorBase(unitPrice, volumeValue, volumeUnit) {
 }
 
 // ============================================================================
-// CONVERSÃO DE FOTO DA CÂMERA/GALERIA PARA THUMBNAIL LEVE (200x200)
+// CONVERSÃO DE FOTO PARA FORMATO LEVE E NÍTIDO NO ZOOM (640x640)
 // ============================================================================
-export function gerarThumbnailDaFoto(arquivo, tamanho = 200) {
+export function gerarThumbnailDaFoto(arquivo, tamanho = 640) {
   return new Promise((resolve, reject) => {
     if (!arquivo || !arquivo.type.startsWith("image/")) {
       reject(new Error("Selecione um arquivo de imagem válido."));
@@ -95,11 +96,10 @@ export function gerarThumbnailDaFoto(arquivo, tamanho = 200) {
         canvas.height = tamanho;
         const ctx = canvas.getContext("2d");
 
-        // Fundo branco para imagens com transparência
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, tamanho, tamanho);
 
-        // Recorte central quadrado sem distorcer o produto
+        // Recorte central quadrado sem distorcer a proporção
         const w = img.naturalWidth || img.width;
         const h = img.naturalHeight || img.height;
         const lado = Math.min(w, h);
@@ -110,15 +110,19 @@ export function gerarThumbnailDaFoto(arquivo, tamanho = 200) {
         ctx.imageSmoothingQuality = "high";
         ctx.drawImage(img, sx, sy, lado, lado, 0, 0, tamanho, tamanho);
 
-        // Tenta WebP leve primeiro; se o navegador não suportar, usa JPEG
+        // WebP leve primeiro; fallback para JPEG caso o navegador não suporte
         let dataUrl = canvas.toDataURL("image/webp", 0.78);
-        if (!dataUrl.startsWith("data:image/webp")) {
+        const usaWebp = dataUrl.startsWith("data:image/webp");
+        if (!usaWebp) {
           dataUrl = canvas.toDataURL("image/jpeg", 0.78);
         }
 
-        // Se ainda ficar grande, reduz um pouco a qualidade
-        if (dataUrl.length > 48000) {
-          dataUrl = canvas.toDataURL("image/jpeg", 0.65);
+        // Controla tamanho máximo (~105 KB) para manter o Firestore rápido e leve offline
+        if (dataUrl.length > 140000) {
+          dataUrl = canvas.toDataURL(usaWebp ? "image/webp" : "image/jpeg", 0.65);
+        }
+        if (dataUrl.length > 180000) {
+          dataUrl = canvas.toDataURL("image/jpeg", 0.55);
         }
 
         const kbAproximado = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
@@ -140,7 +144,7 @@ export function gerarThumbnailDaFoto(arquivo, tamanho = 200) {
 }
 
 // ============================================================================
-// TELAS, TOASTS E ESTADOS GERAIS
+// TELAS, TOASTS E CONTROLES GERAIS
 // ============================================================================
 export function mostrarTela(nomeTela) {
   for (const t of ["loading", "auth", "family", "main"]) {
@@ -182,6 +186,7 @@ export function popularSelectsPadrao() {
   const selectTipo = document.getElementById("item-type");
   const selectUnidade = document.getElementById("item-unit");
   const selectVolume = document.getElementById("item-volume-unit");
+  const versionLabel = document.getElementById("app-version-label");
 
   if (selectTipo) {
     selectTipo.innerHTML = CATEGORIAS_PADRAO.map(
@@ -199,6 +204,10 @@ export function popularSelectsPadrao() {
     selectVolume.innerHTML = UNIDADES_VOLUME.map(
       (u) => `<option value="${escaparHtml(u)}">${u ? escaparHtml(u) : "—"}</option>`
     ).join("");
+  }
+
+  if (versionLabel) {
+    versionLabel.textContent = `COMPRAS DA CASA · v${APP_VERSION}`;
   }
 }
 
@@ -265,7 +274,10 @@ export function renderizarResumoEAbas(itens, abaAtiva) {
 
   const purchasedActions = document.getElementById("purchased-actions");
   if (purchasedActions) {
-    purchasedActions.classList.toggle("hidden", !(abaAtiva === "purchased" && comprados.length > 0));
+    purchasedActions.classList.toggle(
+      "hidden",
+      !(abaAtiva === "purchased" && comprados.length > 0)
+    );
   }
 }
 
@@ -295,7 +307,7 @@ export function renderizarChipsCategorias(itensDaAba, categoriaAtiva) {
 }
 
 // ============================================================================
-// CARTÕES DE ITEM (LIMPOS, LEGÍVEIS, TOQUE PARA EDITAR)
+// CARTÕES DE ITEM (COM ZOOM AO TOCAR NO THUMBNAIL)
 // ============================================================================
 function criarCardItemHtml(item) {
   const comprado = item.status === "purchased";
@@ -315,7 +327,18 @@ function criarCardItemHtml(item) {
   if (precoPorBase) partesResumo.push(precoPorBase);
 
   const thumbHtml = item.photo
-    ? `<img class="item-thumb" src="${escaparHtml(item.photo)}" alt="${escaparHtml(item.name)}" loading="lazy" />`
+    ? `
+      <button
+        type="button"
+        class="item-thumb-btn"
+        data-action="zoom"
+        data-id="${escaparHtml(item.id)}"
+        aria-label="Ampliar foto de ${escaparHtml(item.name)}"
+        title="Toque para ampliar"
+      >
+        <img class="item-thumb" src="${escaparHtml(item.photo)}" alt="${escaparHtml(item.name)}" loading="lazy" />
+      </button>
+    `
     : "";
 
   const notasHtml = item.notes
@@ -470,8 +493,31 @@ export function fecharAutocomplete() {
 }
 
 // ============================================================================
-// MODAIS E PRÉVIA DA FOTO
+// LIGHTBOX, MODAIS E PRÉVIA DE FOTO
 // ============================================================================
+export function abrirLightbox(src, legenda = "") {
+  if (!src) return;
+  const img = document.getElementById("lightbox-img");
+  const cap = document.getElementById("lightbox-caption");
+  const box = document.getElementById("modal-lightbox");
+  if (!img || !box) return;
+
+  img.src = src;
+  img.alt = legenda || "Foto do produto";
+  if (cap) {
+    cap.textContent = legenda || "";
+    cap.classList.toggle("hidden", !legenda);
+  }
+  box.classList.remove("hidden");
+}
+
+export function fecharLightbox() {
+  const box = document.getElementById("modal-lightbox");
+  const img = document.getElementById("lightbox-img");
+  if (box) box.classList.add("hidden");
+  if (img) img.removeAttribute("src");
+}
+
 export function abrirModal(modalId) {
   const modal = document.getElementById(modalId);
   if (modal) modal.classList.remove("hidden");
@@ -490,17 +536,19 @@ export function atualizarPreviaFoto(dataUrl, statusTexto = "") {
 
   if (dataUrl) {
     preview.classList.add("has-photo");
+    preview.setAttribute("title", "Toque na foto para ampliar");
     preview.innerHTML = `<img src="${escaparHtml(dataUrl)}" alt="Foto do produto" />`;
     btnRemove?.classList.remove("hidden");
     if (statusEl) {
-      statusEl.textContent = statusTexto || "Foto pronta em formato leve.";
+      statusEl.textContent = statusTexto || "Toque na foto ao lado para ampliar.";
     }
   } else {
     preview.classList.remove("has-photo");
+    preview.removeAttribute("title");
     preview.innerHTML = ICONE_CAMERA_SVG;
     btnRemove?.classList.add("hidden");
     if (statusEl) {
-      statusEl.textContent = statusTexto || "Reduzida automaticamente para carregar rápido.";
+      statusEl.textContent = statusTexto || "Otimizada automaticamente para abrir rápido.";
     }
   }
 }
@@ -620,4 +668,93 @@ export function renderizarModalFamilia(familia, currentUid) {
       `;
     })
     .join("");
+}
+
+// ============================================================================
+// POSICIONAMENTO DO MINI TUTORIAL (SPOTLIGHT + BALÃO ADAPTATIVO)
+// ============================================================================
+export function renderizarPassoTutorial(passo, indice, total) {
+  const overlay = document.getElementById("tour-overlay");
+  const spotlight = document.getElementById("tour-spotlight");
+  const tooltip = document.getElementById("tour-tooltip");
+  const badge = document.getElementById("tour-step-badge");
+  const title = document.getElementById("tour-title");
+  const desc = document.getElementById("tour-desc");
+  const btnPrev = document.getElementById("btn-tour-prev");
+  const btnNext = document.getElementById("btn-tour-next");
+
+  if (!overlay || !spotlight || !tooltip) return;
+
+  badge.textContent = `${indice + 1} de ${total}`;
+  title.textContent = passo.title;
+  desc.textContent = passo.desc;
+
+  btnPrev.classList.toggle("hidden", indice === 0);
+  btnNext.textContent = indice === total - 1 ? "Entendi!" : "Próximo";
+
+  overlay.classList.remove("hidden");
+
+  const alvo = passo.selector ? document.querySelector(passo.selector) : null;
+  const visivel =
+    alvo &&
+    alvo.offsetParent !== null &&
+    alvo.getBoundingClientRect().width > 0 &&
+    alvo.getBoundingClientRect().height > 0;
+
+  const posicionar = () => {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const tipWidth = Math.min(340, vw - 24);
+    const tipHeight = tooltip.offsetHeight || 190;
+    const margem = 12;
+
+    if (!visivel) {
+      spotlight.classList.add("no-target");
+      tooltip.style.left = `${Math.max(margem, (vw - tipWidth) / 2)}px`;
+      tooltip.style.top = `${Math.max(margem, (vh - tipHeight) / 2)}px`;
+      return;
+    }
+
+    const rect = alvo.getBoundingClientRect();
+    const pad = 6;
+    const spotTop = Math.max(4, rect.top - pad);
+    const spotLeft = Math.max(4, rect.left - pad);
+    const spotWidth = Math.min(vw - 8, rect.width + pad * 2);
+    const spotHeight = Math.min(vh - 8, rect.height + pad * 2);
+
+    spotlight.classList.remove("no-target");
+    spotlight.style.top = `${spotTop}px`;
+    spotlight.style.left = `${spotLeft}px`;
+    spotlight.style.width = `${spotWidth}px`;
+    spotlight.style.height = `${spotHeight}px`;
+
+    const espacoAbaixo = vh - (spotTop + spotHeight);
+    const espacoAcima = spotTop;
+    let tipTop;
+
+    if (espacoAbaixo >= tipHeight + 18) {
+      tipTop = spotTop + spotHeight + 14;
+    } else if (espacoAcima >= tipHeight + 18) {
+      tipTop = spotTop - tipHeight - 14;
+    } else {
+      tipTop = Math.max(margem, Math.min(vh - tipHeight - margem, (vh - tipHeight) / 2));
+    }
+
+    let tipLeft = spotLeft + spotWidth / 2 - tipWidth / 2;
+    tipLeft = Math.max(margem, Math.min(vw - tipWidth - margem, tipLeft));
+
+    tooltip.style.top = `${Math.round(tipTop)}px`;
+    tooltip.style.left = `${Math.round(tipLeft)}px`;
+  };
+
+  if (visivel) {
+    alvo.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(posicionar, 200);
+  } else {
+    posicionar();
+  }
+}
+
+export function fecharOverlayTutorial() {
+  document.getElementById("tour-overlay")?.classList.add("hidden");
 }

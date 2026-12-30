@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-title" content="COMPRAS DA CASA" />
   <title>COMPRAS DA CASA</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png" />
-  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png?v=3" />
+  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png?v=3" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
@@ -22,7 +22,7 @@
   <!-- ===================================================================== -->
   <section id="view-loading" class="view view-center">
     <div class="card card-narrow text-center">
-      <div class="brand-badge">CC</div>
+      <img src="./assets/icons/icon-192.png?v=3" alt="COMPRAS DA CASA" class="brand-logo" width="72" height="72" />
       <h1 class="brand-title">COMPRAS DA CASA</h1>
       <p id="loading-message" class="muted mt-8">Conectando...</p>
       <div id="config-warning" class="alert-box hidden">
@@ -37,7 +37,7 @@
   <section id="view-auth" class="view view-center hidden">
     <div class="card card-narrow">
       <div class="text-center mb-16">
-        <div class="brand-badge">CC</div>
+        <img src="./assets/icons/icon-192.png?v=3" alt="COMPRAS DA CASA" class="brand-logo" width="72" height="72" />
         <h1 class="brand-title">COMPRAS DA CASA</h1>
         <p class="muted mt-4">A lista da família sempre atualizada</p>
       </div>
@@ -92,7 +92,7 @@
   <section id="view-family" class="view view-center hidden">
     <div class="card card-narrow">
       <div class="text-center mb-16">
-        <div class="brand-badge">CC</div>
+        <img src="./assets/icons/icon-192.png?v=3" alt="COMPRAS DA CASA" class="brand-logo" width="72" height="72" />
         <h2 class="section-title">Bem-vindo(a)!</h2>
         <p id="family-user-greeting" class="muted mt-4">Conecte-se à lista da sua casa.</p>
       </div>
@@ -130,11 +130,14 @@
     <!-- Cabeçalho limpo -->
     <header class="app-header">
       <div class="header-inner">
-        <div class="header-brand">
-          <h1 id="header-family-name">COMPRAS DA CASA</h1>
-          <div class="sync-row">
-            <span id="sync-dot" class="sync-dot online" aria-hidden="true"></span>
-            <span id="sync-text" class="sync-text">Sincronizado</span>
+        <div class="header-brand-wrap">
+          <img src="./assets/icons/icon-192.png?v=3" alt="" class="header-logo" width="38" height="38" />
+          <div class="header-brand">
+            <h1 id="header-family-name">COMPRAS DA CASA</h1>
+            <div class="sync-row">
+              <span id="sync-dot" class="sync-dot online" aria-hidden="true"></span>
+              <span id="sync-text" class="sync-text">Sincronizado</span>
+            </div>
           </div>
         </div>
 
@@ -146,7 +149,7 @@
               <line x1="12" y1="15" x2="12" y2="3"/>
             </svg>
           </button>
-          <button id="btn-open-family" type="button" class="btn-icon" title="Casa e membros" aria-label="Configurações da casa e convite">
+          <button id="btn-open-family" type="button" class="btn-icon" title="Perfil, casa e convites" aria-label="Perfil, configurações da casa e convite">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
               <circle cx="9" cy="7" r="4"/>
@@ -167,7 +170,7 @@
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
             <circle cx="12" cy="10" r="3"/>
           </svg>
-          <span id="location-display">Definir local</span>
+          <span id="location-display">Definir local da compra</span>
         </button>
 
         <div id="total-pill" class="total-pill hidden" title="Total estimado dos itens com preço">
@@ -176,8 +179,8 @@
         </div>
       </section>
 
-      <!-- Apenas 2 abas claras -->
-      <nav class="segmented mb-12" role="tablist" aria-label="Status dos itens">
+      <!-- Abas Faltam / Comprados -->
+      <nav id="tabs-status" class="segmented mb-12" role="tablist" aria-label="Status dos itens">
         <button id="tab-pending" type="button" class="segmented-btn active" role="tab" aria-selected="true">
           Faltam <span id="count-pending" class="pill">0</span>
         </button>
@@ -195,7 +198,7 @@
         <input id="input-search" type="search" placeholder="Buscar item na lista..." aria-label="Buscar item na lista" />
       </div>
 
-      <!-- Chips dinâmicos de categorias (só aparece se houver 2+ categorias na aba) -->
+      <!-- Chips dinâmicos de categorias -->
       <div id="category-chips" class="category-chips hidden" role="group" aria-label="Filtrar por corredor"></div>
 
       <!-- Ação para limpar comprados -->
@@ -233,7 +236,6 @@
       <form id="form-item" class="modal-body stack-14" autocomplete="off">
         <input id="item-id" type="hidden" />
 
-        <!-- Nome do produto com autocomplete visual (thumbnail + nome) -->
         <div class="field autocomplete-wrap" id="autocomplete-wrap">
           <label for="item-name">O que precisa comprar? *</label>
           <input
@@ -247,14 +249,13 @@
           <div id="autocomplete-list" class="autocomplete-list hidden" role="listbox" aria-label="Sugestões de produtos"></div>
         </div>
 
-        <!-- Foto pela câmera ou galeria (convertida para thumbnail leve) -->
         <div class="photo-picker">
-          <div id="item-photo-preview" class="photo-preview" aria-label="Prévia da foto do produto">
+          <button id="item-photo-preview" type="button" class="photo-preview" aria-label="Prévia da foto do produto">
             <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
               <circle cx="12" cy="13" r="4"/>
             </svg>
-          </div>
+          </button>
 
           <div class="photo-picker-actions">
             <span class="photo-picker-label">Foto do produto <span class="muted">(opcional)</span></span>
@@ -269,15 +270,13 @@
               <button id="btn-pick-gallery" type="button" class="btn btn-sm btn-outline">Galeria</button>
               <button id="btn-remove-photo" type="button" class="btn btn-sm btn-danger-soft hidden">Remover</button>
             </div>
-            <span id="photo-status" class="small muted">Reduzida automaticamente para carregar rápido.</span>
+            <span id="photo-status" class="small muted">Otimizada automaticamente para abrir rápido.</span>
           </div>
 
-          <!-- Inputs ocultos para câmera traseira e galeria -->
           <input id="input-photo-camera" type="file" accept="image/*" capture="environment" class="hidden" />
           <input id="input-photo-gallery" type="file" accept="image/*" class="hidden" />
         </div>
 
-        <!-- Quantidade com botões grandes (- / +) e Corredor -->
         <div class="grid-qty-type">
           <div class="field">
             <label for="item-quantity">Quantidade</label>
@@ -295,7 +294,6 @@
           </div>
         </div>
 
-        <!-- Campos extras organizados sem poluir a tela -->
         <details id="item-extra-details" class="details-box">
           <summary class="details-summary">
             <span>Marca, volume, preço e observação</span>
@@ -383,7 +381,7 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MODAL 3: CASA, CÓDIGO DE CONVITE E CONTA                              -->
+  <!-- MODAL 3: PERFIL, CASA, CÓDIGO, TUTORIAL E FEEDBACK                    -->
   <!-- ===================================================================== -->
   <div id="modal-family" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-family-title">
     <div class="modal-sheet">
@@ -415,6 +413,12 @@
           <div id="modal-members-list" class="stack-8"></div>
         </div>
 
+        <div class="subcard stack-8">
+          <h3>Ajuda e melhorias</h3>
+          <button id="btn-replay-tour" type="button" class="btn btn-soft btn-full">Rever tutorial do aplicativo</button>
+          <button id="btn-open-feedback" type="button" class="btn btn-outline btn-full">Reportar erro ou sugerir melhoria</button>
+        </div>
+
         <div class="subcard stack-6">
           <h3>Instalar no celular</h3>
           <p class="small muted"><strong>Android (Chrome):</strong> toque no menu ⋮ e escolha <em>Instalar app</em>.</p>
@@ -425,6 +429,75 @@
           <button id="btn-leave-family" type="button" class="btn btn-outline btn-full">Trocar de casa</button>
           <button id="btn-logout" type="button" class="btn btn-danger-soft btn-full">Sair da conta</button>
         </div>
+
+        <p id="app-version-label" class="small muted text-center">COMPRAS DA CASA · v1.3.0</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: REPORTAR ERRO OU SUGERIR MELHORIA                            -->
+  <!-- ===================================================================== -->
+  <div id="modal-feedback" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-feedback-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="modal-feedback-title">Enviar feedback</h2>
+        <button id="btn-close-feedback-modal" type="button" class="btn-icon-dark" aria-label="Fechar">×</button>
+      </div>
+
+      <form id="form-feedback" class="modal-body stack-14">
+        <p class="small muted">Conte o que aconteceu ou o que podemos melhorar. Informações técnicas básicas (versão e tamanho da tela) são enviadas automaticamente.</p>
+
+        <div class="field">
+          <label for="feedback-type">Tipo de mensagem</label>
+          <select id="feedback-type">
+            <option value="melhoria">Sugestão de melhoria</option>
+            <option value="erro">Reportar um erro / bug</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="feedback-message">Descrição *</label>
+          <textarea
+            id="feedback-message"
+            rows="4"
+            maxlength="1000"
+            placeholder="Descreva o erro encontrado ou sua ideia de melhoria..."
+            required
+          ></textarea>
+        </div>
+
+        <button id="btn-send-feedback" type="submit" class="btn btn-primary btn-full">Enviar mensagem</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LIGHTBOX: AMPLIAÇÃO DO THUMBNAIL (~90% DA LARGURA DA TELA)            -->
+  <!-- ===================================================================== -->
+  <div id="modal-lightbox" class="lightbox-backdrop hidden" role="dialog" aria-modal="true" aria-label="Foto ampliada do produto">
+    <button id="btn-close-lightbox" type="button" class="lightbox-close" aria-label="Fechar imagem">×</button>
+    <figure class="lightbox-figure">
+      <img id="lightbox-img" class="lightbox-img" src="" alt="" />
+      <figcaption id="lightbox-caption" class="lightbox-caption"></figcaption>
+    </figure>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MINI TUTORIAL GUIADO COM DESTAQUE (SPOTLIGHT)                         -->
+  <!-- ===================================================================== -->
+  <div id="tour-overlay" class="tour-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+    <div id="tour-spotlight" class="tour-spotlight"></div>
+    <div id="tour-tooltip" class="tour-tooltip">
+      <div class="tour-header">
+        <span id="tour-step-badge" class="tour-step-badge">1 de 4</span>
+        <button id="btn-tour-skip" type="button" class="tour-skip">Pular</button>
+      </div>
+      <h3 id="tour-title" class="tour-title"></h3>
+      <p id="tour-desc" class="tour-desc"></p>
+      <div class="tour-actions">
+        <button id="btn-tour-prev" type="button" class="btn btn-sm btn-outline">Voltar</button>
+        <button id="btn-tour-next" type="button" class="btn btn-sm btn-primary">Próximo</button>
       </div>
     </div>
   </div>

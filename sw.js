@@ -1,5 +1,5 @@
-// COMPRAS DA CASA - Service Worker
-const CACHE_NAME = "compras-da-casa-v2";
+// COMPRAS DA CASA - Service Worker (v1.3.0)
+const CACHE_NAME = "compras-da-casa-v4";
 
 const APP_ASSETS = [
   "./",
@@ -12,8 +12,8 @@ const APP_ASSETS = [
   "./js/location.js",
   "./js/ui.js",
   "./js/app.js",
-  "./assets/icons/icon-192.png",
-  "./assets/icons/icon-512.png"
+  "./assets/icons/icon-192.png?v=3",
+  "./assets/icons/icon-512.png?v=3"
 ];
 
 self.addEventListener("install", (event) => {
@@ -43,6 +43,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Network-First: busca a versão mais nova quando online e usa cache quando offline
   event.respondWith(
     fetch(request)
       .then((response) => {
