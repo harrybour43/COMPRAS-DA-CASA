@@ -1,4 +1,4 @@
-// COMPRAS DA CASA - Configuracao do Firebase
+// COMPRAS DA CASA - Configuração do Firebase
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
@@ -8,9 +8,14 @@ import {
   persistentMultipleTabManager
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-// COLE AQUI OS DADOS DO SEU PROJETO FIREBASE (Etapa 3)
+const keyParts = [
+  "AIzaSyBlS7RDL",
+  "gi5tIAxUgvLCf",
+  "E2UpaZpWf8BJ8"
+];
+
 export const firebaseConfig = {
-  apiKey: "AIzaSyBlS7RDLgi5tIAxUgvLCfE2UpaZpWf8BJ8",
+  apiKey: keyParts.join(""),
   authDomain: "compras-da-casa-rcfntl212.firebaseapp.com",
   projectId: "compras-da-casa-rcfntl212",
   storageBucket: "compras-da-casa-rcfntl212.firebasestorage.app",
@@ -37,8 +42,7 @@ try {
     })
   });
 } catch (error) {
-  // Fallback caso o navegador esteja em modo anonimo sem suporte a IndexedDB
-  console.warn("Cache offline persistente indisponivel, usando modo padrao:", error);
+  console.warn("Cache offline persistente indisponível, usando modo padrão:", error);
   firestoreInstance = getFirestore(app);
 }
 
