@@ -563,33 +563,3 @@ export async function salvarMercado(familyId, user, dados) {
 export async function excluirMercado(familyId, storeId) {
   await deleteDoc(doc(db, "families", familyId, "stores", storeId));
 }
-
-// ============================================================================
-// 5. REPORT DE ERROS E SUGESTÕES DE MELHORIA
-// ============================================================================
-
-export async function enviarFeedback(user, familia, { tipo, mensagem }) {
-  const texto = (mensagem || "").trim();
-  if (texto.length < 5) {
-    throw new Error("Escreva pelo menos alguns detalhes para enviar.");
-  }
-
-  const feedbackRef = collection(db, "feedback");
-  const docRef = await addDoc(feedbackRef, {
-    type: tipo === "erro" ? "erro" : "melhoria",
-    message: texto,
-    userId: user.uid,
-    userName: nomeExibicaoUsuario(user),
-    userEmail: user.email || "",
-    familyId: familia?.id || null,
-    familyName: familia?.name || "",
-    appVersion: APP_VERSION,
-    userAgent: navigator.userAgent || "",
-    viewport: `${window.innerWidth}x${window.innerHeight}`,
-    online: navigator.onLine,
-    createdAtClient: new Date().toISOString(),
-    createdAt: serverTimestamp()
-  });
-
-  return docRef.id;
-}
