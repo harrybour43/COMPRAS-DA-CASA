@@ -27,9 +27,7 @@ export function salvarLocalAtivo(local) {
 
   try {
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(normalizado));
-  } catch {
-    // Ignora se sessionStorage não estiver disponível
-  }
+  } catch {}
   return normalizado;
 }
 
@@ -46,9 +44,7 @@ export function definirLocalManual(placeName, coords = null) {
 export function limparLocalAtivo() {
   try {
     sessionStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Ignora erro de storage
-  }
+  } catch {}
 }
 
 export function calcularDistanciaMetros(lat1, lng1, lat2, lng2) {
@@ -58,10 +54,8 @@ export function calcularDistanciaMetros(lat1, lng1, lat2, lng2) {
   const dLng = toRad(lng2 - lng1);
   const a =
     Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(lat1)) *
-      Math.cos(toRad(lat2)) *
-      Math.sin(dLng / 2) *
-      Math.sin(dLng / 2);
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLng / 2) * Math.sin(dLng / 2);
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
@@ -78,13 +72,11 @@ function obterPosicaoGPS() {
     }
 
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        resolve({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-          accuracy: pos.coords.accuracy
-        });
-      },
+      (pos) => resolve({
+        lat: pos.coords.latitude,
+        lng: pos.coords.longitude,
+        accuracy: pos.coords.accuracy
+      }),
       (err) => {
         const mensagens = {
           1: "Permissão de localização negada. Você pode informar o mercado manualmente.",
@@ -93,49 +85,29 @@ function obterPosicaoGPS() {
         };
         reject(new Error(mensagens[err.code] || "Não foi possível obter sua localização."));
       },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 60000
-      }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
   });
 }
 
 async function geocodificacaoReversa(lat, lng) {
   if (!navigator.onLine) return null;
-
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
 
   try {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(
-      lat
-    )}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1`;
-
-    const resp = await fetch(url, {
-      signal: controller.signal,
-      headers: { Accept: "application/json" }
-    });
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1`;
+    const resp = await fetch(url, { signal: controller.signal, headers: { Accept: "application/json" } });
     if (!resp.ok) return null;
 
     const data = await resp.json();
     const addr = data.address || {};
-
-    const estabelecimento =
-      data.name ||
-      addr.supermarket ||
-      addr.shop ||
-      addr.amenity ||
-      addr.mall ||
-      "";
+    const estabelecimento = data.name || addr.supermarket || addr.shop || addr.amenity || addr.mall || "";
     const rua = addr.road || addr.pedestrian || "";
     const bairro = addr.suburb || addr.neighbourhood || addr.city_district || "";
     const cidade = addr.city || addr.town || addr.municipality || "";
 
-    if (estabelecimento) {
-      return bairro ? `${estabelecimento} - ${bairro}` : estabelecimento;
-    }
+    if (estabelecimento) return bairro ? `${estabelecimento} - ${bairro}` : estabelecimento;
     if (rua && bairro) return `${rua}, ${bairro}`;
     if (rua && cidade) return `${rua}, ${cidade}`;
     if (bairro && cidade) return `${bairro}, ${cidade}`;
@@ -149,7 +121,6 @@ async function geocodificacaoReversa(lat, lng) {
 
 export async function detectarLocalAtual(mercadosSalvos = []) {
   const coords = await obterPosicaoGPS();
-
   let mercadoMaisProximo = null;
   let menorDistancia = Infinity;
 
@@ -173,7 +144,6 @@ export async function detectarLocalAtual(mercadosSalvos = []) {
   }
 
   const nomeDetectado = await geocodificacaoReversa(coords.lat, coords.lng);
-
   return salvarLocalAtivo({
     placeName: nomeDetectado || `GPS (${formatarCoordenadas(coords.lat, coords.lng)})`,
     lat: coords.lat,

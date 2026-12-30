@@ -8,17 +8,9 @@ import {
 } from "./db.js";
 import { formatarCoordenadas } from "./location.js";
 
-const formatadorMoeda = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL"
-});
-
+const formatadorMoeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const formatadorDataHora = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit"
+  day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
 });
 
 const ICONE_CAMERA_SVG = `
@@ -29,12 +21,9 @@ const ICONE_CAMERA_SVG = `
 `;
 
 export function escaparHtml(texto) {
-  return String(texto)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+  return String(texto ?? "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
 export function formatarMoeda(valor) {
@@ -49,26 +38,14 @@ export function formatarNumeroBr(valor) {
 
 export function formatarDataCompra(item) {
   let data = null;
-  if (item?.purchasedAt && typeof item.purchasedAt.toDate === "function") {
-    data = item.purchasedAt.toDate();
-  } else if (item?.purchasedAtClient) {
-    data = new Date(item.purchasedAtClient);
-  }
+  if (item?.purchasedAt && typeof item.purchasedAt.toDate === "function") data = item.purchasedAt.toDate();
+  else if (item?.purchasedAtClient) data = new Date(item.purchasedAtClient);
   if (!data || Number.isNaN(data.getTime())) return "agora";
   return formatadorDataHora.format(data);
 }
 
 function calcularPrecoPorBase(unitPrice, volumeValue, volumeUnit) {
-  if (
-    typeof unitPrice !== "number" ||
-    unitPrice <= 0 ||
-    typeof volumeValue !== "number" ||
-    volumeValue <= 0 ||
-    !volumeUnit
-  ) {
-    return "";
-  }
-
+  if (typeof unitPrice !== "number" || unitPrice <= 0 || typeof volumeValue !== "number" || volumeValue <= 0 || !volumeUnit) return "";
   if (volumeUnit === "ml") return `${formatarMoeda((unitPrice / volumeValue) * 1000)}/L`;
   if (volumeUnit === "L") return `${formatarMoeda(unitPrice / volumeValue)}/L`;
   if (volumeUnit === "g") return `${formatarMoeda((unitPrice / volumeValue) * 1000)}/kg`;
@@ -76,9 +53,6 @@ function calcularPrecoPorBase(unitPrice, volumeValue, volumeUnit) {
   return "";
 }
 
-// ============================================================================
-// CONVERSÃO DE FOTO PARA FORMATO LEVE E NÍTIDO NO ZOOM (640x640)
-// ============================================================================
 export function gerarThumbnailDaFoto(arquivo, tamanho = 640) {
   return new Promise((resolve, reject) => {
     if (!arquivo || !arquivo.type.startsWith("image/")) {
@@ -99,7 +73,6 @@ export function gerarThumbnailDaFoto(arquivo, tamanho = 640) {
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, tamanho, tamanho);
 
-        // Recorte central quadrado sem distorcer a proporção
         const w = img.naturalWidth || img.width;
         const h = img.naturalHeight || img.height;
         const lado = Math.min(w, h);
@@ -110,20 +83,11 @@ export function gerarThumbnailDaFoto(arquivo, tamanho = 640) {
         ctx.imageSmoothingQuality = "high";
         ctx.drawImage(img, sx, sy, lado, lado, 0, 0, tamanho, tamanho);
 
-        // WebP leve primeiro; fallback para JPEG caso o navegador não suporte
         let dataUrl = canvas.toDataURL("image/webp", 0.78);
         const usaWebp = dataUrl.startsWith("data:image/webp");
-        if (!usaWebp) {
-          dataUrl = canvas.toDataURL("image/jpeg", 0.78);
-        }
-
-        // Controla tamanho máximo (~105 KB) para manter o Firestore rápido e leve offline
-        if (dataUrl.length > 140000) {
-          dataUrl = canvas.toDataURL(usaWebp ? "image/webp" : "image/jpeg", 0.65);
-        }
-        if (dataUrl.length > 180000) {
-          dataUrl = canvas.toDataURL("image/jpeg", 0.55);
-        }
+        if (!usaWebp) dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+        if (dataUrl.length > 140000) dataUrl = canvas.toDataURL(usaWebp ? "image/webp" : "image/jpeg", 0.65);
+        if (dataUrl.length > 180000) dataUrl = canvas.toDataURL("image/jpeg", 0.55);
 
         const kbAproximado = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
         resolve({ dataUrl, kb: kbAproximado });
@@ -143,9 +107,6 @@ export function gerarThumbnailDaFoto(arquivo, tamanho = 640) {
   });
 }
 
-// ============================================================================
-// TELAS, TOASTS E CONTROLES GERAIS
-// ============================================================================
 export function mostrarTela(nomeTela) {
   for (const t of ["loading", "auth", "family", "main"]) {
     const el = document.getElementById(`view-${t}`);
@@ -163,7 +124,6 @@ export function mostrarToast(mensagem, tipo = "info", duracao = 3000) {
   container.appendChild(toast);
 
   requestAnimationFrame(() => toast.classList.add("show"));
-
   setTimeout(() => {
     toast.classList.remove("show");
     setTimeout(() => toast.remove(), 220);
@@ -173,13 +133,8 @@ export function mostrarToast(mensagem, tipo = "info", duracao = 3000) {
 export function definirErroInline(elementId, mensagem) {
   const el = document.getElementById(elementId);
   if (!el) return;
-  if (!mensagem) {
-    el.textContent = "";
-    el.classList.add("hidden");
-  } else {
-    el.textContent = mensagem;
-    el.classList.remove("hidden");
-  }
+  if (!mensagem) { el.textContent = ""; el.classList.add("hidden"); }
+  else { el.textContent = mensagem; el.classList.remove("hidden"); }
 }
 
 export function popularSelectsPadrao() {
@@ -188,27 +143,10 @@ export function popularSelectsPadrao() {
   const selectVolume = document.getElementById("item-volume-unit");
   const versionLabel = document.getElementById("app-version-label");
 
-  if (selectTipo) {
-    selectTipo.innerHTML = CATEGORIAS_PADRAO.map(
-      (cat) => `<option value="${escaparHtml(cat)}">${escaparHtml(cat)}</option>`
-    ).join("");
-  }
-
-  if (selectUnidade) {
-    selectUnidade.innerHTML = UNIDADES_QUANTIDADE.map(
-      (u) => `<option value="${escaparHtml(u)}">${escaparHtml(u)}</option>`
-    ).join("");
-  }
-
-  if (selectVolume) {
-    selectVolume.innerHTML = UNIDADES_VOLUME.map(
-      (u) => `<option value="${escaparHtml(u)}">${u ? escaparHtml(u) : "—"}</option>`
-    ).join("");
-  }
-
-  if (versionLabel) {
-    versionLabel.textContent = `COMPRAS DA CASA · v${APP_VERSION}`;
-  }
+  if (selectTipo) selectTipo.innerHTML = CATEGORIAS_PADRAO.map((cat) => `<option value="${escaparHtml(cat)}">${escaparHtml(cat)}</option>`).join("");
+  if (selectUnidade) selectUnidade.innerHTML = UNIDADES_QUANTIDADE.map((u) => `<option value="${escaparHtml(u)}">${escaparHtml(u)}</option>`).join("");
+  if (selectVolume) selectVolume.innerHTML = UNIDADES_VOLUME.map((u) => `<option value="${escaparHtml(u)}">${u ? escaparHtml(u) : "—"}</option>`).join("");
+  if (versionLabel) versionLabel.textContent = `COMPRAS DA CASA · v${APP_VERSION}`;
 }
 
 export function atualizarSeloSincronizacao({ online, fromCache, hasPendingWrites }) {
@@ -217,26 +155,15 @@ export function atualizarSeloSincronizacao({ online, fromCache, hasPendingWrites
   if (!dot || !text) return;
 
   dot.classList.remove("online", "syncing", "offline");
-
-  if (!online) {
-    dot.classList.add("offline");
-    text.textContent = "Offline • salva no aparelho";
-  } else if (hasPendingWrites) {
-    dot.classList.add("syncing");
-    text.textContent = "Sincronizando...";
-  } else if (fromCache) {
-    dot.classList.add("syncing");
-    text.textContent = "Atualizando...";
-  } else {
-    dot.classList.add("online");
-    text.textContent = "Sincronizado em tempo real";
-  }
+  if (!online) { dot.classList.add("offline"); text.textContent = "Offline • salva no aparelho"; }
+  else if (hasPendingWrites) { dot.classList.add("syncing"); text.textContent = "Sincronizando..."; }
+  else if (fromCache) { dot.classList.add("syncing"); text.textContent = "Atualizando..."; }
+  else { dot.classList.add("online"); text.textContent = "Sincronizado em tempo real"; }
 }
 
 export function renderizarLocalAtivo(localAtivo) {
   const displayEl = document.getElementById("location-display");
-  if (!displayEl) return;
-  displayEl.textContent = localAtivo?.placeName || "Definir local da compra";
+  if (displayEl) displayEl.textContent = localAtivo?.placeName || "Definir local da compra";
 }
 
 export function renderizarResumoEAbas(itens, abaAtiva) {
@@ -272,23 +199,14 @@ export function renderizarResumoEAbas(itens, abaAtiva) {
     btn.setAttribute("aria-selected", ativo ? "true" : "false");
   }
 
-  const purchasedActions = document.getElementById("purchased-actions");
-  if (purchasedActions) {
-    purchasedActions.classList.toggle(
-      "hidden",
-      !(abaAtiva === "purchased" && comprados.length > 0)
-    );
-  }
+  document.getElementById("purchased-actions")?.classList.toggle("hidden", !(abaAtiva === "purchased" && comprados.length > 0));
 }
 
 export function renderizarChipsCategorias(itensDaAba, categoriaAtiva) {
   const container = document.getElementById("category-chips");
   if (!container) return;
 
-  const categoriasUnicas = Array.from(
-    new Set(itensDaAba.map((i) => normalizarCategoria(i.type)))
-  ).sort((a, b) => a.localeCompare(b, "pt-BR"));
-
+  const categoriasUnicas = Array.from(new Set(itensDaAba.map((i) => normalizarCategoria(i.type)))).sort((a, b) => a.localeCompare(b, "pt-BR"));
   if (categoriasUnicas.length < 2) {
     container.classList.add("hidden");
     container.innerHTML = "";
@@ -296,19 +214,12 @@ export function renderizarChipsCategorias(itensDaAba, categoriaAtiva) {
   }
 
   container.classList.remove("hidden");
-  const botoes = [
+  container.innerHTML = [
     `<button type="button" class="cat-chip ${categoriaAtiva === "ALL" ? "active" : ""}" data-cat="ALL">Todos</button>`,
-    ...categoriasUnicas.map(
-      (cat) =>
-        `<button type="button" class="cat-chip ${categoriaAtiva === cat ? "active" : ""}" data-cat="${escaparHtml(cat)}">${escaparHtml(cat)}</button>`
-    )
-  ];
-  container.innerHTML = botoes.join("");
+    ...categoriasUnicas.map((cat) => `<button type="button" class="cat-chip ${categoriaAtiva === cat ? "active" : ""}" data-cat="${escaparHtml(cat)}">${escaparHtml(cat)}</button>`)
+  ].join("");
 }
 
-// ============================================================================
-// CARTÕES DE ITEM (COM ZOOM AO TOCAR NO THUMBNAIL)
-// ============================================================================
 function criarCardItemHtml(item) {
   const comprado = item.status === "purchased";
   const qtd = formatarNumeroBr(item.quantity || 1);
@@ -319,63 +230,29 @@ function criarCardItemHtml(item) {
 
   const partesResumo = [`${qtd} ${unidade}`];
   if (item.brand) partesResumo.push(item.brand);
-  if (item.volumeValue && item.volumeUnit) {
-    partesResumo.push(`${formatarNumeroBr(item.volumeValue)} ${item.volumeUnit}`);
-  } else if (item.volumeValue) {
-    partesResumo.push(formatarNumeroBr(item.volumeValue));
-  }
+  if (item.volumeValue && item.volumeUnit) partesResumo.push(`${formatarNumeroBr(item.volumeValue)} ${item.volumeUnit}`);
+  else if (item.volumeValue) partesResumo.push(formatarNumeroBr(item.volumeValue));
   if (precoPorBase) partesResumo.push(precoPorBase);
 
   const thumbHtml = item.photo
-    ? `
-      <button
-        type="button"
-        class="item-thumb-btn"
-        data-action="zoom"
-        data-id="${escaparHtml(item.id)}"
-        aria-label="Ampliar foto de ${escaparHtml(item.name)}"
-        title="Toque para ampliar"
-      >
-        <img class="item-thumb" src="${escaparHtml(item.photo)}" alt="${escaparHtml(item.name)}" loading="lazy" />
-      </button>
-    `
+    ? `<button type="button" class="item-thumb-btn" data-action="zoom" data-id="${escaparHtml(item.id)}" aria-label="Ampliar foto de ${escaparHtml(item.name)}" title="Toque para ampliar"><img class="item-thumb" src="${escaparHtml(item.photo)}" alt="${escaparHtml(item.name)}" loading="lazy" /></button>`
     : "";
 
-  const notasHtml = item.notes
-    ? `<div class="item-notes">${escaparHtml(item.notes)}</div>`
-    : "";
-
+  const notasHtml = item.notes ? `<div class="item-notes">${escaparHtml(item.notes)}</div>` : "";
   let carimboHtml = "";
   if (comprado) {
     const quem = item.purchasedBy?.name || "Familiar";
     const quando = formatarDataCompra(item);
     const onde = item.location?.placeName || "Local não informado";
-    carimboHtml = `
-      <div class="item-stamp">
-        <strong>Comprado</strong> por ${escaparHtml(quem)} em ${escaparHtml(quando)}<br />
-        Local: ${escaparHtml(onde)}
-      </div>
-    `;
+    carimboHtml = `<div class="item-stamp"><strong>Comprado</strong> por ${escaparHtml(quem)} em ${escaparHtml(quando)}<br />Local: ${escaparHtml(onde)}</div>`;
   }
 
   return `
     <article class="item-card ${comprado ? "purchased" : ""}" data-card-id="${escaparHtml(item.id)}">
-      <button
-        type="button"
-        class="item-check"
-        data-action="toggle"
-        data-id="${escaparHtml(item.id)}"
-        aria-label="${comprado ? "Voltar para faltam" : "Marcar como comprado"}"
-      >
-        ${
-          comprado
-            ? `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`
-            : ""
-        }
+      <button type="button" class="item-check" data-action="toggle" data-id="${escaparHtml(item.id)}" aria-label="${comprado ? "Voltar para faltam" : "Marcar como comprado"}">
+        ${comprado ? `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>` : ""}
       </button>
-
       ${thumbHtml}
-
       <div class="item-main">
         <div class="item-top">
           <span class="item-name">${escaparHtml(item.name)}</span>
@@ -396,7 +273,6 @@ export function renderizarListaItens(itensFiltrados, abaAtiva, temFiltrosAtivos)
   if (!itensFiltrados.length) {
     let titulo = "Sua lista está vazia";
     let subtitulo = "Toque em \"Adicionar item\" abaixo para incluir o que precisa comprar.";
-
     if (temFiltrosAtivos) {
       titulo = "Nenhum item encontrado";
       subtitulo = "Limpe a busca ou toque em \"Todos\" para ver a lista inteira.";
@@ -404,13 +280,7 @@ export function renderizarListaItens(itensFiltrados, abaAtiva, temFiltrosAtivos)
       titulo = "Nada comprado ainda";
       subtitulo = "Toque no círculo ao lado de um item quando colocar no carrinho.";
     }
-
-    container.innerHTML = `
-      <div class="empty-state">
-        <strong>${escaparHtml(titulo)}</strong>
-        <span>${escaparHtml(subtitulo)}</span>
-      </div>
-    `;
+    container.innerHTML = `<div class="empty-state"><strong>${escaparHtml(titulo)}</strong><span>${escaparHtml(subtitulo)}</span></div>`;
     return;
   }
 
@@ -421,80 +291,43 @@ export function renderizarListaItens(itensFiltrados, abaAtiva, temFiltrosAtivos)
     grupos.get(categoria).push(item);
   }
 
-  const categoriasOrdenadas = Array.from(grupos.keys()).sort((a, b) =>
-    a.localeCompare(b, "pt-BR")
-  );
-
-  container.innerHTML = categoriasOrdenadas
+  container.innerHTML = Array.from(grupos.keys())
+    .sort((a, b) => a.localeCompare(b, "pt-BR"))
     .map((cat) => {
       const lista = grupos.get(cat);
-      return `
-        <section class="category-group">
-          <div class="category-heading">
-            <span>${escaparHtml(cat)}</span>
-            <span>${lista.length}</span>
-          </div>
-          ${lista.map(criarCardItemHtml).join("")}
-        </section>
-      `;
+      return `<section class="category-group"><div class="category-heading"><span>${escaparHtml(cat)}</span><span>${lista.length}</span></div>${lista.map(criarCardItemHtml).join("")}</section>`;
     })
     .join("");
 }
 
-// ============================================================================
-// AUTOCOMPLETE VISUAL (THUMBNAIL + NOME + DETALHES)
-// ============================================================================
 export function renderizarAutocomplete(sugestoes = []) {
   const listEl = document.getElementById("autocomplete-list");
   if (!listEl) return;
 
-  if (!sugestoes.length) {
-    listEl.classList.add("hidden");
-    listEl.innerHTML = "";
-    return;
-  }
+  if (!sugestoes.length) { listEl.classList.add("hidden"); listEl.innerHTML = ""; return; }
 
-  listEl.innerHTML = sugestoes
-    .map((prod) => {
-      const inicial = (prod.name || "?").trim().charAt(0).toUpperCase();
-      const thumbHtml = prod.photo
-        ? `<img class="ac-thumb" src="${escaparHtml(prod.photo)}" alt="" />`
-        : `<span class="ac-thumb-placeholder" aria-hidden="true">${escaparHtml(inicial)}</span>`;
+  listEl.innerHTML = sugestoes.map((prod) => {
+    const inicial = (prod.name || "?").trim().charAt(0).toUpperCase();
+    const thumbHtml = prod.photo
+      ? `<img class="ac-thumb" src="${escaparHtml(prod.photo)}" alt="" />`
+      : `<span class="ac-thumb-placeholder" aria-hidden="true">${escaparHtml(inicial)}</span>`;
+    const meta = [];
+    if (prod.brand) meta.push(prod.brand);
+    if (prod.volumeValue && prod.volumeUnit) meta.push(`${formatarNumeroBr(prod.volumeValue)} ${prod.volumeUnit}`);
+    if (prod.type) meta.push(normalizarCategoria(prod.type));
+    if (typeof prod.lastPrice === "number") meta.push(formatarMoeda(prod.lastPrice));
 
-      const meta = [];
-      if (prod.brand) meta.push(prod.brand);
-      if (prod.volumeValue && prod.volumeUnit) {
-        meta.push(`${formatarNumeroBr(prod.volumeValue)} ${prod.volumeUnit}`);
-      }
-      if (prod.type) meta.push(normalizarCategoria(prod.type));
-      if (typeof prod.lastPrice === "number") meta.push(formatarMoeda(prod.lastPrice));
-
-      return `
-        <button type="button" class="autocomplete-item" role="option" data-ac-id="${escaparHtml(prod.id)}">
-          ${thumbHtml}
-          <span class="ac-info">
-            <span class="ac-name">${escaparHtml(prod.name)}</span>
-            ${meta.length ? `<span class="ac-meta">${escaparHtml(meta.join(" · "))}</span>` : ""}
-          </span>
-        </button>
-      `;
-    })
-    .join("");
+    return `<button type="button" class="autocomplete-item" role="option" data-ac-id="${escaparHtml(prod.id)}">${thumbHtml}<span class="ac-info"><span class="ac-name">${escaparHtml(prod.name)}</span>${meta.length ? `<span class="ac-meta">${escaparHtml(meta.join(" · "))}</span>` : ""}</span></button>`;
+  }).join("");
 
   listEl.classList.remove("hidden");
 }
 
 export function fecharAutocomplete() {
   const listEl = document.getElementById("autocomplete-list");
-  if (listEl) {
-    listEl.classList.add("hidden");
-    listEl.innerHTML = "";
-  }
+  if (listEl) { listEl.classList.add("hidden"); listEl.innerHTML = ""; }
 }
 
-// ============================================================================
-// LIGHTBOX, MODAIS E PRÉVIA DE FOTO
-// ============================================================================
 export function abrirLightbox(src, legenda = "") {
   if (!src) return;
   const img = document.getElementById("lightbox-img");
@@ -504,29 +337,17 @@ export function abrirLightbox(src, legenda = "") {
 
   img.src = src;
   img.alt = legenda || "Foto do produto";
-  if (cap) {
-    cap.textContent = legenda || "";
-    cap.classList.toggle("hidden", !legenda);
-  }
+  if (cap) { cap.textContent = legenda || ""; cap.classList.toggle("hidden", !legenda); }
   box.classList.remove("hidden");
 }
 
 export function fecharLightbox() {
-  const box = document.getElementById("modal-lightbox");
-  const img = document.getElementById("lightbox-img");
-  if (box) box.classList.add("hidden");
-  if (img) img.removeAttribute("src");
+  document.getElementById("modal-lightbox")?.classList.add("hidden");
+  document.getElementById("lightbox-img")?.removeAttribute("src");
 }
 
-export function abrirModal(modalId) {
-  const modal = document.getElementById(modalId);
-  if (modal) modal.classList.remove("hidden");
-}
-
-export function fecharModal(modalId) {
-  const modal = document.getElementById(modalId);
-  if (modal) modal.classList.add("hidden");
-}
+export function abrirModal(modalId) { document.getElementById(modalId)?.classList.remove("hidden"); }
+export function fecharModal(modalId) { document.getElementById(modalId)?.classList.add("hidden"); }
 
 export function atualizarPreviaFoto(dataUrl, statusTexto = "") {
   const preview = document.getElementById("item-photo-preview");
@@ -539,31 +360,25 @@ export function atualizarPreviaFoto(dataUrl, statusTexto = "") {
     preview.setAttribute("title", "Toque na foto para ampliar");
     preview.innerHTML = `<img src="${escaparHtml(dataUrl)}" alt="Foto do produto" />`;
     btnRemove?.classList.remove("hidden");
-    if (statusEl) {
-      statusEl.textContent = statusTexto || "Toque na foto ao lado para ampliar.";
-    }
+    if (statusEl) statusEl.textContent = statusTexto || "Toque na foto ao lado para ampliar.";
   } else {
     preview.classList.remove("has-photo");
     preview.removeAttribute("title");
     preview.innerHTML = ICONE_CAMERA_SVG;
     btnRemove?.classList.add("hidden");
-    if (statusEl) {
-      statusEl.textContent = statusTexto || "Otimizada automaticamente para abrir rápido.";
-    }
+    if (statusEl) statusEl.textContent = statusTexto || "Otimizada automaticamente para abrir rápido.";
   }
 }
 
 export function atualizarBadgeDetalhes() {
   const badge = document.getElementById("details-badge");
   if (!badge) return;
-
   const temExtra = Boolean(
     document.getElementById("item-brand")?.value.trim() ||
     document.getElementById("item-volume-value")?.value.trim() ||
     document.getElementById("item-price")?.value.trim() ||
     document.getElementById("item-notes")?.value.trim()
   );
-
   badge.classList.toggle("hidden", !temExtra);
 }
 
@@ -572,21 +387,17 @@ export function preencherModalItem(item = null) {
   const saveBtn = document.getElementById("btn-save-item");
   const deleteBtn = document.getElementById("btn-delete-item");
   const detailsEl = document.getElementById("item-extra-details");
-
   const categoria = normalizarCategoria(item?.type);
 
   document.getElementById("item-id").value = item?.id || "";
   document.getElementById("item-name").value = item?.name || "";
-  document.getElementById("item-type").value = CATEGORIAS_PADRAO.includes(categoria)
-    ? categoria
-    : "Mercearia";
+  document.getElementById("item-type").value = CATEGORIAS_PADRAO.includes(categoria) ? categoria : "Mercearia";
   document.getElementById("item-brand").value = item?.brand || "";
   document.getElementById("item-quantity").value = item?.quantity ?? 1;
   document.getElementById("item-unit").value = item?.unit || "un";
   document.getElementById("item-volume-value").value = item?.volumeValue ?? "";
   document.getElementById("item-volume-unit").value = item?.volumeUnit || "";
-  document.getElementById("item-price").value =
-    typeof item?.unitPrice === "number" ? item.unitPrice.toFixed(2).replace(".", ",") : "";
+  document.getElementById("item-price").value = typeof item?.unitPrice === "number" ? item.unitPrice.toFixed(2).replace(".", ",") : "";
   document.getElementById("item-notes").value = item?.notes || "";
 
   atualizarPreviaFoto(item?.photo || null);
@@ -601,9 +412,7 @@ export function preencherModalItem(item = null) {
   if (deleteBtn) deleteBtn.classList.toggle("hidden", !item);
 
   abrirModal("modal-item");
-  if (!item) {
-    setTimeout(() => document.getElementById("item-name")?.focus(), 80);
-  }
+  if (!item) setTimeout(() => document.getElementById("item-name")?.focus(), 80);
 }
 
 export function renderizarMercadosSalvos(mercados = []) {
@@ -615,23 +424,21 @@ export function renderizarMercadosSalvos(mercados = []) {
     return;
   }
 
-  container.innerHTML = mercados
-    .map((m) => {
-      const coords = formatarCoordenadas(m.lat, m.lng);
-      return `
-        <div class="list-row">
-          <div class="list-row-info">
-            <strong>${escaparHtml(m.name)}</strong>
-            <span class="small muted">${coords ? `GPS: ${escaparHtml(coords)}` : "Sem coordenadas GPS"}</span>
-          </div>
-          <div class="location-buttons">
-            <button type="button" class="btn btn-sm btn-soft" data-store-action="use" data-store-id="${escaparHtml(m.id)}">Usar</button>
-            <button type="button" class="btn btn-sm btn-danger-soft" data-store-action="delete" data-store-id="${escaparHtml(m.id)}" aria-label="Remover mercado">×</button>
-          </div>
+  container.innerHTML = mercados.map((m) => {
+    const coords = formatarCoordenadas(m.lat, m.lng);
+    return `
+      <div class="list-row">
+        <div class="list-row-info">
+          <strong>${escaparHtml(m.name)}</strong>
+          <span class="small muted">${coords ? `GPS: ${escaparHtml(coords)}` : "Sem coordenadas GPS"}</span>
         </div>
-      `;
-    })
-    .join("");
+        <div class="location-buttons">
+          <button type="button" class="btn btn-sm btn-soft" data-store-action="use" data-store-id="${escaparHtml(m.id)}">Usar</button>
+          <button type="button" class="btn btn-sm btn-danger-soft" data-store-action="delete" data-store-id="${escaparHtml(m.id)}" aria-label="Remover mercado">×</button>
+        </div>
+      </div>
+    `;
+  }).join("");
 }
 
 export function renderizarModalFamilia(familia, currentUid) {
@@ -651,28 +458,15 @@ export function renderizarModalFamilia(familia, currentUid) {
     return;
   }
 
-  membersEl.innerHTML = uids
-    .map((uid) => {
-      const info = membersMap[uid] || {};
-      const nome = info.name || "Familiar";
-      const email = info.email || "";
-      const ehVoce = uid === currentUid ? " (você)" : "";
-
-      return `
-        <div class="list-row">
-          <div class="list-row-info">
-            <strong>${escaparHtml(nome)}${ehVoce}</strong>
-            ${email ? `<span class="small muted">${escaparHtml(email)}</span>` : ""}
-          </div>
-        </div>
-      `;
-    })
-    .join("");
+  membersEl.innerHTML = uids.map((uid) => {
+    const info = membersMap[uid] || {};
+    const nome = info.name || "Familiar";
+    const email = info.email || "";
+    const ehVoce = uid === currentUid ? " (você)" : "";
+    return `<div class="list-row"><div class="list-row-info"><strong>${escaparHtml(nome)}${ehVoce}</strong>${email ? `<span class="small muted">${escaparHtml(email)}</span>` : ""}</div></div>`;
+  }).join("");
 }
 
-// ============================================================================
-// POSICIONAMENTO DO MINI TUTORIAL (SPOTLIGHT + BALÃO ADAPTATIVO)
-// ============================================================================
 export function renderizarPassoTutorial(passo, indice, total) {
   const overlay = document.getElementById("tour-overlay");
   const spotlight = document.getElementById("tour-spotlight");
@@ -688,18 +482,12 @@ export function renderizarPassoTutorial(passo, indice, total) {
   badge.textContent = `${indice + 1} de ${total}`;
   title.textContent = passo.title;
   desc.textContent = passo.desc;
-
   btnPrev.classList.toggle("hidden", indice === 0);
   btnNext.textContent = indice === total - 1 ? "Entendi!" : "Próximo";
-
   overlay.classList.remove("hidden");
 
   const alvo = passo.selector ? document.querySelector(passo.selector) : null;
-  const visivel =
-    alvo &&
-    alvo.offsetParent !== null &&
-    alvo.getBoundingClientRect().width > 0 &&
-    alvo.getBoundingClientRect().height > 0;
+  const visivel = alvo && alvo.offsetParent !== null && alvo.getBoundingClientRect().width > 0 && alvo.getBoundingClientRect().height > 0;
 
   const posicionar = () => {
     const vw = window.innerWidth;
@@ -731,14 +519,9 @@ export function renderizarPassoTutorial(passo, indice, total) {
     const espacoAbaixo = vh - (spotTop + spotHeight);
     const espacoAcima = spotTop;
     let tipTop;
-
-    if (espacoAbaixo >= tipHeight + 18) {
-      tipTop = spotTop + spotHeight + 14;
-    } else if (espacoAcima >= tipHeight + 18) {
-      tipTop = spotTop - tipHeight - 14;
-    } else {
-      tipTop = Math.max(margem, Math.min(vh - tipHeight - margem, (vh - tipHeight) / 2));
-    }
+    if (espacoAbaixo >= tipHeight + 18) tipTop = spotTop + spotHeight + 14;
+    else if (espacoAcima >= tipHeight + 18) tipTop = spotTop - tipHeight - 14;
+    else tipTop = Math.max(margem, Math.min(vh - tipHeight - margem, (vh - tipHeight) / 2));
 
     let tipLeft = spotLeft + spotWidth / 2 - tipWidth / 2;
     tipLeft = Math.max(margem, Math.min(vw - tipWidth - margem, tipLeft));
@@ -747,12 +530,8 @@ export function renderizarPassoTutorial(passo, indice, total) {
     tooltip.style.left = `${Math.round(tipLeft)}px`;
   };
 
-  if (visivel) {
-    alvo.scrollIntoView({ behavior: "smooth", block: "center" });
-    setTimeout(posicionar, 200);
-  } else {
-    posicionar();
-  }
+  if (visivel) { alvo.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(posicionar, 200); }
+  else posicionar();
 }
 
 export function fecharOverlayTutorial() {
