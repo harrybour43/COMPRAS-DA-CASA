@@ -51,7 +51,8 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -127,19 +128,16 @@ h1, h2, h3, p {
   padding: 14px;
 }
 
-.brand-badge {
-  width: 56px;
-  height: 56px;
+.brand-logo {
+  width: 72px;
+  height: 72px;
   margin: 0 auto 10px;
-  border-radius: 16px;
-  background: var(--primary);
-  color: #ffffff;
-  font-weight: 800;
-  font-size: 1.35rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  letter-spacing: 0.04em;
+  display: block;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+  object-fit: contain;
 }
 
 .brand-title {
@@ -209,7 +207,8 @@ input[type="email"],
 input[type="password"],
 input[type="number"],
 input[type="search"],
-select {
+select,
+textarea {
   width: 100%;
   min-width: 0;
   min-height: 46px;
@@ -222,8 +221,14 @@ select {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+textarea {
+  min-height: 108px;
+  resize: vertical;
+}
+
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15);
 }
@@ -262,7 +267,6 @@ select:focus {
   gap: 6px;
 }
 
-/* Stepper de quantidade (- / +) */
 .stepper {
   display: grid;
   grid-template-columns: 42px minmax(44px, 1fr) 42px 68px;
@@ -331,15 +335,8 @@ select:focus {
   white-space: nowrap;
 }
 
-.btn:active {
-  transform: scale(0.98);
-}
-
-.btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
+.btn:active { transform: scale(0.98); }
+.btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .btn-full { width: 100%; }
 
 .btn-sm {
@@ -470,7 +467,7 @@ select:focus {
 }
 
 /* ==========================================================================
-   LAYOUT PRINCIPAL (LIMPO E ADAPTÁVEL A QUALQUER RATIO)
+   LAYOUT PRINCIPAL
    ========================================================================== */
 .app-shell {
   display: flex;
@@ -497,12 +494,28 @@ select:focus {
   gap: 12px;
 }
 
+.header-brand-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.header-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #ffffff;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
 .header-brand {
   min-width: 0;
 }
 
 .header-brand h1 {
-  font-size: 1.15rem;
+  font-size: 1.12rem;
   font-weight: 800;
   white-space: nowrap;
   overflow: hidden;
@@ -543,7 +556,6 @@ select:focus {
   flex: 1;
 }
 
-/* Faixa discreta de local + total */
 .utility-strip {
   display: flex;
   align-items: center;
@@ -595,7 +607,6 @@ select:focus {
   font-weight: 600;
 }
 
-/* Busca limpa */
 .search-wrap {
   position: relative;
 }
@@ -614,7 +625,6 @@ select:focus {
   border-radius: 12px;
 }
 
-/* Chips horizontais de categorias */
 .category-chips {
   display: flex;
   gap: 6px;
@@ -624,9 +634,7 @@ select:focus {
   scrollbar-width: none;
 }
 
-.category-chips::-webkit-scrollbar {
-  display: none;
-}
+.category-chips::-webkit-scrollbar { display: none; }
 
 .cat-chip {
   min-height: 34px;
@@ -660,7 +668,7 @@ select:focus {
 }
 
 /* ==========================================================================
-   LISTA DE ITENS (CARTÕES LIMPOS COM THUMBNAIL)
+   LISTA DE ITENS E THUMBNAIL CLICÁVEL PARA ZOOM
    ========================================================================== */
 .items-list {
   display: flex;
@@ -729,19 +737,29 @@ select:focus {
   background: var(--success);
 }
 
-.item-thumb {
-  width: 52px;
-  height: 52px;
-  min-width: 52px;
-  border-radius: 12px;
-  object-fit: cover;
+.item-thumb-btn {
+  width: 54px;
+  height: 54px;
+  min-width: 54px;
+  padding: 0;
   border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
   background: var(--surface-soft);
+  cursor: zoom-in;
   flex-shrink: 0;
+  position: relative;
+}
+
+.item-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .item-card.purchased .item-thumb {
-  opacity: 0.72;
+  opacity: 0.78;
 }
 
 .item-main {
@@ -904,7 +922,7 @@ select:focus {
 }
 
 /* ==========================================================================
-   SELETOR DE FOTO (CÂMERA / GALERIA) E DETALHES EXPANSÍVEIS
+   SELETOR DE FOTO E DETALHES EXPANSÍVEIS
    ========================================================================== */
 .photo-picker {
   display: flex;
@@ -920,6 +938,7 @@ select:focus {
   width: 68px;
   height: 68px;
   min-width: 68px;
+  padding: 0;
   border-radius: 14px;
   border: 1.5px dashed #cbd5e1;
   background: var(--surface);
@@ -928,11 +947,13 @@ select:focus {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  cursor: default;
 }
 
 .photo-preview.has-photo {
   border-style: solid;
   border-color: var(--primary);
+  cursor: zoom-in;
 }
 
 .photo-preview img {
@@ -981,9 +1002,7 @@ select:focus {
   list-style: none;
 }
 
-.details-summary::-webkit-details-marker {
-  display: none;
-}
+.details-summary::-webkit-details-marker { display: none; }
 
 .details-badge {
   font-size: 0.74rem;
@@ -994,13 +1013,12 @@ select:focus {
 }
 
 .details-body {
-  padding: 0 14px 14px;
+  padding: 12px 14px 14px;
   border-top: 1px solid var(--border);
-  padding-top: 12px;
 }
 
 /* ==========================================================================
-   BOTÃO PRINCIPAL NA ZONA DO POLEGAR (SAFE AREA)
+   BOTÃO PRINCIPAL (FAB) E MODAIS
    ========================================================================== */
 .fab-wrap {
   position: fixed;
@@ -1024,9 +1042,6 @@ select:focus {
   box-shadow: 0 8px 24px rgba(15, 118, 110, 0.34);
 }
 
-/* ==========================================================================
-   MODAIS (BOTTOM SHEET NO CELULAR, DIÁLOGO NO DESKTOP)
-   ========================================================================== */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -1128,14 +1143,161 @@ select:focus {
 }
 
 /* ==========================================================================
-   TOASTS
+   LIGHTBOX DE IMAGEM (~90% DA LARGURA LATERAL DA TELA)
+   ========================================================================== */
+.lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(15, 23, 42, 0.88);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(20px + var(--safe-top)) 5vw calc(20px + var(--safe-bottom));
+}
+
+.lightbox-close {
+  position: fixed;
+  top: calc(14px + var(--safe-top));
+  right: 16px;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 23, 42, 0.65);
+  color: #ffffff;
+  font-size: 1.7rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 72;
+}
+
+.lightbox-figure {
+  margin: 0;
+  width: 90vw;
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.lightbox-img {
+  width: 100%;
+  max-height: 76dvh;
+  object-fit: contain;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.lightbox-caption {
+  color: #f8fafc;
+  font-size: 0.96rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ==========================================================================
+   MINI TUTORIAL GUIADO (SPOTLIGHT)
+   ========================================================================== */
+.tour-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: auto;
+}
+
+.tour-spotlight {
+  position: fixed;
+  border-radius: 16px;
+  border: 2.5px solid #2dd4bf;
+  box-shadow:
+    0 0 0 9999px rgba(15, 23, 42, 0.76),
+    0 0 0 6px rgba(45, 212, 191, 0.28);
+  pointer-events: none;
+  transition: top 0.24s ease, left 0.24s ease, width 0.24s ease, height 0.24s ease;
+  z-index: 81;
+}
+
+.tour-spotlight.no-target {
+  top: 50% !important;
+  left: 50% !important;
+  width: 0 !important;
+  height: 0 !important;
+  border: none;
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.76);
+}
+
+.tour-tooltip {
+  position: fixed;
+  width: min(340px, calc(100vw - 24px));
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 18px;
+  padding: 16px;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.35);
+  z-index: 82;
+  transition: top 0.24s ease, left 0.24s ease;
+}
+
+.tour-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.tour-step-badge {
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-dark);
+}
+
+.tour-skip {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 6px;
+}
+
+.tour-title {
+  font-size: 1.05rem;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+.tour-desc {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+
+.tour-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ==========================================================================
+   TOASTS & RESPONSIVIDADE
    ========================================================================== */
 .toast-container {
   position: fixed;
   top: calc(12px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 60;
+  z-index: 90;
   width: calc(100% - 28px);
   max-width: 440px;
   display: flex;
@@ -1165,9 +1327,6 @@ select:focus {
 .toast.success { background: #14532d; }
 .toast.error { background: #991b1b; }
 
-/* ==========================================================================
-   RESPONSIVIDADE (TELAS MUITO ESTREITAS E DESKTOP/TABLET)
-   ========================================================================== */
 @media (max-width: 420px) {
   .grid-2,
   .grid-qty-type {
